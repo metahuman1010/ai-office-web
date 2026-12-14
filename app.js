@@ -1,7 +1,7 @@
 "use strict";
 
 const CONFIG = window.AI_OFFICE_CONFIG;
-const NAMES = { web: "대표님", muse: "뮤즈", pickle: "피클", rok: "록비서", click: "클릭", butjjang: "붓짱", bird: "버드", gemini: "제미나이", claude: "클로드", gpt: "챗지피티" };
+const NAMES = { web: "오빠", muse: "송이", pickle: "크리", rok: "元宝", click: "양이", butjjang: "꼬맹이", bird: "랑이", gemini: "小也", claude: "小豆", gpt: "灵光" };
 const AVATARS = { web: "👑", muse: "🟣", pickle: "🟢", rok: "🔵", click: "🟠", butjjang: "🌸", bird: "🐦", gemini: "🔷", claude: "🧡", gpt: "🤖" };
 
 let sessionToken = sessionStorage.getItem("ai-office-session") || "";
@@ -297,7 +297,7 @@ function passBadge(source) {
 
 function highlightMentions(text) {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return esc.replace(/@(뮤즈|피클|록비서|클릭|붓짱|버드|제미나이|클로드|챗지피티|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt)\b/gi,
+  return esc.replace(/@(송이|크리|元宝|양이|꼬맹이|랑이|小也|小豆|灵光|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt)\b/gi,
     '<mark class="mention">@$1</mark>');
 }
 
@@ -513,7 +513,7 @@ function sameDay(iso, ref) {
 }
 
 function visibleMessages(items) {
-  // 대표님 지시 + 비서 발언만 (패스·대기 제외)
+  // 오빠 지시 + 비서 발언만 (패스·대기 제외)
   const msgs = [];
   for (const item of items) {
     if (item.kind === "summary" || item.kind === "conclusion") continue;
@@ -676,12 +676,12 @@ function conversationMarkdown(items) {
         `- 결정된 것: ${(c.decided || []).join(" / ") || "없음"}`,
         `- 보류된 것: ${(c.held || []).join(" / ") || "없음"}`,
         `- 담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}`,
-        `- 대표님 승인 필요: ${approvalText(c.approval_needed)}`, ``);
+        `- 오빠 승인 필요: ${approvalText(c.approval_needed)}`, ``);
     } else if (item.kind === "summary") {
       if (item.reply) lines.push(`## 📝 대화 요약 (${fmtTime(item.replied_at)})`, ``, item.reply, ``);
     } else if (item.source === "web") {
       if (item.reply_quote) lines.push(`> ↩ ${item.reply_quote.name}: ${item.reply_quote.text}`, ``);
-      lines.push(`**👑 대표님** (${fmtTime(item.created_at)})`, ``, item.message, ``);
+      lines.push(`**👑 오빠** (${fmtTime(item.created_at)})`, ``, item.message, ``);
       for (const m of item.attachments || []) {
         lines.push(`- 첨부: ${m.filename} (${m.kind}, ${fmtSize(m.size)}) ${CONFIG.RELAY_URL}${m.url}`, ``);
       }
@@ -706,7 +706,7 @@ function summaryCard(item) {
   title.className = "summary-title";
   title.textContent = item.reply
     ? `📝 대화 요약 · ${fmtTime(item.replied_at)}`
-    : "📝 요약 준비 중… 뮤즈가 정리하고 있어요";
+    : "📝 요약 준비 중… 송이가 정리하고 있어요";
   card.appendChild(title);
   if (item.reply) {
     const body = document.createElement("div");
@@ -736,7 +736,7 @@ $("#summarize-btn").addEventListener("click", async () => {
     const data = await api("/api/chat/summarize", { method: "POST", body: "{}" });
     setStatus(data.duplicate
       ? "이미 요약을 준비 중이에요."
-      : "뮤즈에게 요약을 요청했어요. 잠시만 기다려주세요.");
+      : "송이에게 요약을 요청했어요. 잠시만 기다려주세요.");
     refreshFeed();
   } catch (err) { setStatus(err.message); }
 });
@@ -846,7 +846,7 @@ function conclusionFeedCard(item) {
     `결정된 것: ${(c.decided || []).join(" / ") || "없음"}\n` +
     `보류된 것: ${(c.held || []).join(" / ") || "없음"}\n` +
     `담당자: ${Object.entries(c.owners || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "없음"}\n` +
-    `대표님 승인 필요: ${approvalText(c.approval_needed)}`;
+    `오빠 승인 필요: ${approvalText(c.approval_needed)}`;
   card.append(title, body,
     replyButton(item, "결론 카드",
       (c.decided || []).join(" / ") || "결론 카드"));

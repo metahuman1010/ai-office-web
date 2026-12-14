@@ -460,3 +460,8 @@ h1 .title-logos { display: inline-flex; align-items: center; gap: 4px; vertical-
 h1 .title-logos img { width: 26px; height: 26px; display: block; }
 #login-gate h1 .title-logos img { width: 34px; height: 34px; }
 @media (max-width: 480px) { header h1 .title-logos img { width: 22px; height: 22px; } }
+
+/* Kinolab warm theme */
+body{background:#fff7ed;color:#3f2d20}
+header,#login-gate{background:#ffedd5}
+button{border-radius:999px}
