@@ -1,7 +1,7 @@
 "use strict";
 
 const CONFIG = window.AI_OFFICE_CONFIG;
-const NAMES = { web: "오빠", muse: "송이", pickle: "크리", rok: "元宝", click: "양이", butjjang: "꼬맹이", bird: "랑이", gemini: "小也", claude: "小豆", gpt: "灵光" };
+const NAMES = { web: "오빠", muse: "송이", pickle: "크리", rok: "인팅", click: "양이", butjjang: "꼬맹이", bird: "랑이", gemini: "小也", claude: "小豆", gpt: "灵光" };
 const AVATARS = { web: "👑", muse: "🟣", pickle: "🟢", rok: "🔵", click: "🟠", butjjang: "🌸", bird: "🐦", gemini: "🔷", claude: "🧡", gpt: "🤖" };
 
 let sessionToken = sessionStorage.getItem("ai-office-session") || "";
@@ -297,7 +297,7 @@ function passBadge(source) {
 
 function highlightMentions(text) {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return esc.replace(/@(송이|크리|元宝|양이|꼬맹이|랑이|小也|小豆|灵光|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt)\b/gi,
+  return esc.replace(/@(송이|크리|인팅|양이|꼬맹이|랑이|小也|小豆|灵光|muse|pickle|rok|click|butjjang|bird|gemini|claude|gpt|chatgpt)\b/gi,
     '<mark class="mention">@$1</mark>');
 }
 
