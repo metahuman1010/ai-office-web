@@ -10,6 +10,9 @@ let oneOnOneTarget = null;
 let meetingTurns = Number(sessionStorage.getItem("ai-office-turns") || 12);
 let discussionMode = sessionStorage.getItem("ai-office-discuss") || "free"; // "free" | "round"
 let activeMeetingId = null;
+let selectedMeetingId = sessionStorage.getItem("ai-office-channel") || null;
+let lastFeedData = null;
+let channelMeetings = new Map();
 let pollTimer = null;
 let lastItems = [];             // 대화 저장용 최근 피드
 let replyTarget = null;         // {id, name, text} 답글 대상 말풍선
@@ -99,7 +102,7 @@ $$(".toggle").forEach((btn) =>
   btn.addEventListener("click", () => btn.classList.toggle("on")));
 
 $("#mode-meeting").addEventListener("click", () => {
-  mode = "meeting"; oneOnOneTarget = null;
+  mode = "meeting"; oneOnOneTarget = null; selectChannel(null);
   $$(".mode").forEach((b) => b.classList.toggle("on", b.id === "mode-meeting"));
   $("#turn-row").style.display = "";
   $("#discussion-row").style.display = "";
@@ -107,7 +110,7 @@ $("#mode-meeting").addEventListener("click", () => {
 
 $$(".one-on-one").forEach((btn) =>
   btn.addEventListener("click", () => {
-    mode = "one-on-one"; oneOnOneTarget = btn.dataset.agent;
+    mode = "one-on-one"; oneOnOneTarget = btn.dataset.agent; selectChannel(null);
     $$(".mode").forEach((b) => b.classList.toggle("on", b === btn));
     $("#turn-row").style.display = "none";
     $("#discussion-row").style.display = "none";
@@ -157,8 +160,56 @@ function selectedParticipants() {
 
 function setStatus(text) { $("#status-line").textContent = text; }
 
+function channelLabel(meeting) {
+  const names = (meeting.participants || []).map((p) => NAMES[p] || p);
+  if (names.length === 1) return `${names[0]} 1:1`;
+  return names.join(" · ") || "채팅";
+}
+
+function selectChannel(meetingId) {
+  selectedMeetingId = meetingId || null;
+  if (selectedMeetingId) sessionStorage.setItem("ai-office-channel", selectedMeetingId);
+  else sessionStorage.removeItem("ai-office-channel");
+  clearReplyTarget();
+  if (lastFeedData) renderFeed(lastFeedData);
+}
+
+function renderChannelTabs(data) {
+  const meetings = [...(data.active_meetings || []), ...(data.ended_meetings || [])];
+  channelMeetings = new Map(meetings.map((m) => [m.meeting_id, m]));
+  if (selectedMeetingId && !channelMeetings.has(selectedMeetingId) &&
+      !(data.items || []).some((i) => i.meeting_id === selectedMeetingId)) {
+    selectedMeetingId = null;
+    sessionStorage.removeItem("ai-office-channel");
+  }
+  const bar = $("#channel-tabs");
+  bar.innerHTML = "";
+  const makeTab = (id, label, pending) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "channel-tab" + (selectedMeetingId === id ? " on" : "");
+    btn.textContent = pending ? `${label} (${pending} 대기)` : label;
+    btn.addEventListener("click", () => selectChannel(id));
+    bar.appendChild(btn);
+  };
+  makeTab(null, "전체 / 새 채팅", 0);
+  const seen = new Set();
+  for (const meeting of meetings) {
+    if (seen.has(meeting.meeting_id)) continue;
+    seen.add(meeting.meeting_id);
+    const pending = (data.items || []).filter(
+      (i) => i.meeting_id === meeting.meeting_id && i.status === "pending").length;
+    const ended = !(data.active_meetings || []).some(
+      (m) => m.meeting_id === meeting.meeting_id);
+    makeTab(meeting.meeting_id,
+      channelLabel(meeting) + (ended ? " (종료)" : ""), pending);
+  }
+}
+
 function renderFeed(data) {
+  lastFeedData = data;
   lastItems = data.items || [];
+  renderChannelTabs(data);
   renderBriefing(data);
   renderConclusion(data);
   renderAgendas(data.agendas || []);
@@ -167,6 +218,7 @@ function renderFeed(data) {
   feed.innerHTML = "";
 
   for (const item of data.items) {
+    if (selectedMeetingId && item.meeting_id !== selectedMeetingId) continue;
     if (item.kind === "conclusion") {
       feed.appendChild(conclusionFeedCard(item));
     } else if (item.kind === "summary") {
@@ -183,11 +235,14 @@ function renderFeed(data) {
   }
 
   const active = data.active_meetings || [];
-  activeMeetingId = active.length ? active[active.length - 1].meeting_id : null;
+  const selectedActive = active.find((m) => m.meeting_id === selectedMeetingId);
+  activeMeetingId = selectedActive ? selectedActive.meeting_id
+    : (selectedMeetingId ? null
+      : (active.length ? active[active.length - 1].meeting_id : null));
   $("#extend-btn").hidden = !activeMeetingId;
   $("#end-btn").hidden = !activeMeetingId;
-  if (active.length) {
-    const m = active[active.length - 1];
+  if (selectedActive) {
+    const m = selectedActive;
     const names = m.participants.map((p) => NAMES[p]).join(" · ");
     if (m.mode === "free") {
       const queue = (m.claim_queue || []).map((p) => `✋ ${NAMES[p]}`).join(" → ");
@@ -198,6 +253,8 @@ function renderFeed(data) {
     } else {
       setStatus(`🤝 순서제 회의 (${names}, 최대 ${m.meeting_turns}턴) — 다음 답변을 기다려요`);
     }
+  } else if (active.length) {
+    setStatus(`진행 중 채널 ${active.length}개 — 위 탭에서 골라 들어가세요. 새 채팅은 참가자를 고르고 보내면 시작돼요.`);
   } else {
     setStatus("");
   }
@@ -460,7 +517,19 @@ $("#composer").addEventListener("submit", async (event) => {
   if (!message && !pendingAttachments.length) return;
 
   let payload;
-  if (mode === "one-on-one") {
+  const selectedMeeting = selectedMeetingId
+    ? channelMeetings.get(selectedMeetingId) : null;
+  const selectedIsActive = selectedMeeting &&
+    (lastFeedData?.active_meetings || []).some(
+      (m) => m.meeting_id === selectedMeetingId);
+  if (selectedIsActive) {
+    payload = { message, participants: selectedMeeting.participants,
+                mode: selectedMeeting.mode || discussionMode,
+                meeting_turns: selectedMeeting.meeting_turns || meetingTurns,
+                target: selectedMeeting.participants.length === 1
+                  ? selectedMeeting.participants[0] : null,
+                meeting_id: selectedMeetingId, agenda_id: null };
+  } else if (mode === "one-on-one") {
     payload = { message, participants: [oneOnOneTarget], meeting_turns: 1,
                 target: oneOnOneTarget, agenda_id: selectedAgendaId };
   } else {
@@ -468,9 +537,8 @@ $("#composer").addEventListener("submit", async (event) => {
     if (!participants.length) { setStatus("참가 비서를 한 명 이상 선택하세요."); return; }
     payload = { message, participants, mode: discussionMode,
                 meeting_turns: meetingTurns, target: null,
-                meeting_id: activeMeetingId,
-                // 진행 중 회의 개입에는 안건을 새로 붙이지 않는다
-                agenda_id: activeMeetingId ? null : selectedAgendaId };
+                meeting_id: null,
+                agenda_id: selectedAgendaId };
   }
   if (replyTarget) payload.reply_to = replyTarget.id;
   if (pendingAttachments.length) {
@@ -479,7 +547,12 @@ $("#composer").addEventListener("submit", async (event) => {
 
   input.value = "";
   try {
-    await api("/api/chat/send", { method: "POST", body: JSON.stringify(payload) });
+    const sent = await api("/api/chat/send",
+      { method: "POST", body: JSON.stringify(payload) });
+    if (sent.meeting_id) {
+      selectedMeetingId = sent.meeting_id;
+      sessionStorage.setItem("ai-office-channel", selectedMeetingId);
+    }
     clearReplyTarget();
     pendingAttachments = [];
     renderAttachBar();
