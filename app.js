@@ -591,7 +591,7 @@ function renderBriefing(data) {
     const modeLabel = m.mode === "free" ? "자유 토론" : "순서제";
     return `${modeLabel} (${names}) 발언 ${m.speech_count || 0}/${m.meeting_turns} — ${snippet(m.topic, 50)}`;
   });
-  if (pendingCount) activeLines.push(`답변 대기 ${pendingCount}건`);
+  if (pendingCount) { const waitNames = [...new Set(items.filter((i) => i.status === "pending").map((i) => NAMES[i.source] || i.source))].join(" · "); activeLines.push(`답변 대기 ${pendingCount}건 (${waitNames})`); }
   briefList($("#brief-active"), activeLines, "없음");
 
   // ④ 어제 요약: 어제 요약 카드, 없으면 가장 최근 요약 카드
